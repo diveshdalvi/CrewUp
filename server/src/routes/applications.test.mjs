@@ -244,4 +244,53 @@ describe('applications API', () => {
       .expect(409);
     expect(await ScoreEvent.countDocuments({ applicationId: application.id })).toBe(1);
   });
+
+  it('completes the organizer-to-volunteer event loop', async () => {
+    const created = await request(app)
+      .post('/api/events')
+      .set('Cookie', cookieFor(organizer))
+      .send({
+        title: 'Neighborhood garden day',
+        description: 'Plant a community garden.',
+        city: 'Pune',
+        venue: 'Garden Square',
+        date: '2031-05-20T09:00:00.000Z',
+        roleName: 'Gardener',
+        headcount: 1,
+        pay: 0,
+        perks: ['Lunch'],
+      })
+      .expect(201);
+    const eventId = created.body.event._id;
+
+    const applied = await request(app)
+      .post(`/api/events/${eventId}/apply`)
+      .set('Cookie', cookieFor(volunteer))
+      .expect(201);
+    const accepted = await request(app)
+      .patch(`/api/applications/${applied.body.application._id}`)
+      .set('Cookie', cookieFor(organizer))
+      .send({ status: 'accepted' })
+      .expect(200);
+
+    const myApplications = await request(app)
+      .get('/api/me/applications')
+      .set('Cookie', cookieFor(volunteer))
+      .expect(200);
+    expect(myApplications.body.applications[0].checkInCode).toBe(accepted.body.application.checkInCode);
+
+    await request(app)
+      .post(`/api/events/${eventId}/checkin`)
+      .set('Cookie', cookieFor(organizer))
+      .send({ code: accepted.body.application.checkInCode })
+      .expect(200);
+
+    const score = await request(app)
+      .get('/api/me/score')
+      .set('Cookie', cookieFor(volunteer))
+      .expect(200);
+    expect(score.body.trustScore).toBe(73);
+    expect(score.body.scoreEvents).toHaveLength(1);
+    expect(score.body.scoreEvents[0].reason).toBe('attended');
+  });
 });

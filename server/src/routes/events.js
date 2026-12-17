@@ -58,6 +58,15 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+router.get('/mine', authenticate, requireRole('organizer'), async (req, res, next) => {
+  try {
+    const events = await Event.find({ organizerId: req.user._id }).sort({ date: 1, _id: 1 }).lean();
+    return res.json({ events });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.post('/:id/apply', authenticate, requireRole('volunteer'), validateId, async (req, res, next) => {
   try {
     const eventExists = await Event.exists({ _id: req.params.id });

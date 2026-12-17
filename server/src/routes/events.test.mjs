@@ -113,6 +113,19 @@ describe('events API', () => {
     await request(app).get(`/api/events/${new mongoose.Types.ObjectId()}`).expect(404);
   });
 
+  it('lists only the authenticated organizer’s events', async () => {
+    await Event.create({ ...eventBody(), organizerId: organizer._id });
+    await Event.create({ ...eventBody({ title: 'Other event' }), organizerId: otherOrganizer._id });
+
+    const mine = await request(app)
+      .get('/api/events/mine')
+      .set('Cookie', cookieFor(organizer))
+      .expect(200);
+    expect(mine.body.events).toHaveLength(1);
+    expect(mine.body.events[0].organizerId).toBe(organizer.id);
+    await request(app).get('/api/events/mine').expect(401);
+  });
+
   it('allows an organizer to edit their own event', async () => {
     const event = await Event.create({ ...eventBody(), organizerId: organizer._id });
     const response = await request(app)
