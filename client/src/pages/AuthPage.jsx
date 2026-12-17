@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { getApiError } from '../api/client'
 import useAuth from '../auth/useAuth'
@@ -10,15 +10,56 @@ import { roleHome } from '../auth/paths'
 
 export default function AuthPage({ mode }) {
   const registering = mode === 'register'
-  const { user, status, login, register } = useAuth()
+  const { user, status, login, register, googleSignIn } = useAuth()
   const navigate = useNavigate()
-  const [values, setValues] = useState({ name: '', email: '', password: '', role: 'volunteer', isAdult: false })
+  const [values, setValues] = useState({ email: '', password: '', role: 'volunteer' })
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [googleReady, setGoogleReady] = useState(false)
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (!clientId) return undefined
+    const renderButton = () => {
+      if (!window.google?.accounts?.id) return
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async ({ credential }) => {
+          setSubmitting(true)
+          setSubmitError('')
+          try {
+            const signedInUser = await googleSignIn(credential, values.role)
+            navigate(signedInUser.onboardingCompleted ? roleHome(signedInUser.role) : '/onboarding', { replace: true })
+          } catch (error) {
+            setSubmitError(getApiError(error, 'Google sign-in failed.'))
+          } finally {
+            setSubmitting(false)
+          }
+        },
+      })
+      const target = document.getElementById('google-sign-in-button')
+      if (target) {
+        target.replaceChildren()
+        window.google.accounts.id.renderButton(target, { theme: 'outline', size: 'large', shape: 'rectangular', text: registering ? 'signup_with' : 'signin_with', width: Math.min(360, window.innerWidth - 48) })
+        setGoogleReady(true)
+      }
+    }
+    if (window.google?.accounts?.id) {
+      renderButton()
+      return undefined
+    }
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = renderButton
+    document.head.appendChild(script)
+    return () => { script.onload = null }
+  }, [googleSignIn, navigate, registering, values.role])
 
   if (status === 'loading') return <Spinner label="Restoring your session" />
-  if (user) return <Navigate to={roleHome(user.role)} replace />
+  if (user) return <Navigate to={user.onboardingCompleted ? roleHome(user.role) : '/onboarding'} replace />
 
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -29,13 +70,9 @@ export default function AuthPage({ mode }) {
   async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
-    if (registering && !values.name.trim()) nextErrors.name = 'Enter your name.'
     if (!values.email.trim()) nextErrors.email = 'Enter your email address.'
     if (registering && values.password.length < 8) nextErrors.password = 'Use at least 8 characters.'
     if (!registering && !values.password) nextErrors.password = 'Enter your password.'
-    if (registering && values.role === 'volunteer' && !values.isAdult) {
-      nextErrors.isAdult = 'Confirm that you are 18 or older to continue.'
-    }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
 
@@ -44,14 +81,12 @@ export default function AuthPage({ mode }) {
     try {
       const signedInUser = registering
         ? await register({
-            name: values.name.trim(),
             email: values.email.trim(),
             password: values.password,
             role: values.role,
-            ...(values.role === 'volunteer' ? { isAdult: values.isAdult } : {}),
           })
         : await login({ email: values.email.trim(), password: values.password })
-      navigate(roleHome(signedInUser.role), { replace: true })
+            navigate(signedInUser.onboardingCompleted ? roleHome(signedInUser.role) : '/onboarding', { replace: true })
     } catch (error) {
       setSubmitError(getApiError(error, registering ? 'We couldn’t create your account.' : 'We couldn’t sign you in.'))
     } finally {
@@ -79,33 +114,13 @@ export default function AuthPage({ mode }) {
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{registering ? 'Create your account' : 'Sign in to CrewUp'}</h2>
           <p className="mt-2 text-slate-600">{registering ? 'Choose how you’d like to take part.' : 'Pick up where you left off.'}</p>
 
-          <form className="mt-7 grid gap-5" onSubmit={handleSubmit} noValidate>
-            {registering && <Input id="name" label="Full name" autoComplete="name" value={values.name} onChange={(event) => update('name', event.target.value)} error={errors.name} required />}
+          {registering && <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-semibold text-slate-700">I’m joining as a</legend><div className="grid grid-cols-2 gap-3">{['volunteer', 'organizer'].map((role) => <label key={role} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold capitalize ${values.role === role ? 'border-crewup bg-indigo-50 text-indigo-900' : 'border-slate-300 text-slate-700'}`}><input type="radio" name="role" value={role} checked={values.role === role} onChange={() => update('role', role)} className="accent-crewup" />{role}</label>)}</div></fieldset>}
+          <div className="mt-5 grid justify-items-center gap-2"><div id="google-sign-in-button" className="min-h-10 max-w-full" />{!import.meta.env.VITE_GOOGLE_CLIENT_ID && <p className="text-xs text-slate-500">Google sign-in is unavailable until configured.</p>}{googleReady && <span className="sr-only">Google sign-in ready</span>}</div>
+          <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />or continue with email<span className="h-px flex-1 bg-slate-200" /></div>
+          <form className="grid gap-5" onSubmit={handleSubmit} noValidate>
             <Input id="email" label="Email address" type="email" autoComplete="email" value={values.email} onChange={(event) => update('email', event.target.value)} error={errors.email} required />
             <Input id="password" label="Password" type="password" autoComplete={registering ? 'new-password' : 'current-password'} value={values.password} onChange={(event) => update('password', event.target.value)} error={errors.password} required />
-
-            {registering && (
-              <fieldset className="grid gap-2">
-                <legend className="mb-1 text-sm font-semibold text-slate-700">I’m joining as a</legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {['volunteer', 'organizer'].map((role) => (
-                    <label key={role} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold capitalize ${values.role === role ? 'border-crewup bg-indigo-50 text-indigo-900' : 'border-slate-300 text-slate-700'}`}>
-                      <input type="radio" name="role" value={role} checked={values.role === role} onChange={() => update('role', role)} className="accent-crewup" />
-                      {role}
-                    </label>
-                  ))}
-                </div>
-                {values.role === 'volunteer' && (
-                  <div className="mt-2">
-                    <label className="flex min-h-11 items-start gap-3 text-sm leading-5 text-slate-700">
-                      <input type="checkbox" checked={values.isAdult} onChange={(event) => update('isAdult', event.target.checked)} className="mt-1 size-4 accent-crewup" />
-                      I confirm that I am 18 years old or older.
-                    </label>
-                    {errors.isAdult && <p className="mt-1 text-sm text-red-700">{errors.isAdult}</p>}
-                  </div>
-                )}
-              </fieldset>
-            )}
+            {!registering && <Link to="/forgot-password" className="-mt-3 min-h-11 justify-self-end self-center text-sm font-semibold text-crewup underline underline-offset-4">Forgot password?</Link>}
 
             {submitError && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{submitError}</p>}
             <Button type="submit" disabled={submitting} className="mt-1 w-full">

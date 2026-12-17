@@ -38,6 +38,26 @@ export function AuthProvider({ children }) {
     return response.data.user
   }, [])
 
+  const googleSignIn = useCallback(async (idToken, role) => {
+    const response = await api.post('/auth/google', { idToken, role })
+    setUser(response.data.user)
+    setStatus('ready')
+    return response.data.user
+  }, [])
+
+  const completeOnboarding = useCallback(async (details) => {
+    const response = await api.post('/auth/onboarding', details)
+    setUser(response.data.user)
+    return response.data.user
+  }, [])
+
+  const uploadProfilePhoto = useCallback(async (file) => {
+    const data = new FormData()
+    data.append('photo', file)
+    const response = await api.post('/auth/profile-photo', data, { headers: { 'Content-Type': 'multipart/form-data' } })
+    return response.data.profilePhotoUrl
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout')
@@ -47,8 +67,8 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ user, status, login, register, logout, refreshUser }), [
-    user, status, login, register, logout, refreshUser,
+  const value = useMemo(() => ({ user, status, login, register, googleSignIn, completeOnboarding, uploadProfilePhoto, logout, refreshUser }), [
+    user, status, login, register, googleSignIn, completeOnboarding, uploadProfilePhoto, logout, refreshUser,
   ])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

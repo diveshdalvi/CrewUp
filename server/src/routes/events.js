@@ -2,16 +2,27 @@ const express = require('express');
 const { z } = require('zod');
 const Event = require('../models/Event');
 const Application = require('../models/Application');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { authenticate, requireRole, requireOnboarding, requireProfileCompletion } = require('../middleware/auth');
 const recordScore = require('../services/score');
 
 const router = express.Router();
 const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
+const eventCities = ['Mumbai', 'Delhi', 'Bengaluru', 'Chennai'];
+const eventsQuerySchema = z.object({
+  type: z.enum(['paid', 'free']).optional(),
+  city: z.enum(eventCities).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['date', 'pay']).optional(),
+}).strict().refine((query) => !query.from || !query.to || query.from <= query.to, {
+  message: 'from must be on or before to',
+  path: ['from'],
+});
 
 const eventFields = {
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(5000),
-  city: z.string().trim().min(1).max(100),
+  city: z.enum(eventCities),
   venue: z.string().trim().min(1).max(200),
   date: z.union([z.iso.datetime({ offset: true }), z.iso.date()]).transform((value) => new Date(value)),
   roleName: z.string().trim().min(1).max(120),
@@ -50,15 +61,28 @@ function validateId(req, res, next) {
 }
 
 router.get('/', async (req, res, next) => {
+  const parsed = eventsQuerySchema.safeParse(req.query);
+  if (!parsed.success) return next(invalidRequest(parsed.error));
+  const { type, city, from, to, sort = 'date' } = parsed.data;
+  const filter = {};
+  if (type === 'paid') filter.pay = { $gt: 0 };
+  if (type === 'free') filter.pay = 0;
+  if (city) filter.city = city;
+  if (from || to) {
+    filter.date = {};
+    if (from) filter.date.$gte = new Date(`${from}T00:00:00.000+05:30`);
+    if (to) filter.date.$lte = new Date(`${to}T23:59:59.999+05:30`);
+  }
+  const sortBy = sort === 'pay' ? { pay: -1, date: 1, _id: 1 } : { date: 1, _id: 1 };
   try {
-    const events = await Event.find().sort({ date: 1, _id: 1 }).lean();
+    const events = await Event.find(filter).sort(sortBy).lean();
     return res.json({ events });
   } catch (error) {
     return next(error);
   }
 });
 
-router.get('/mine', authenticate, requireRole('organizer'), async (req, res, next) => {
+router.get('/mine', authenticate, requireOnboarding, requireRole('organizer'), async (req, res, next) => {
   try {
     const events = await Event.find({ organizerId: req.user._id }).sort({ date: 1, _id: 1 }).lean();
     return res.json({ events });
@@ -67,7 +91,7 @@ router.get('/mine', authenticate, requireRole('organizer'), async (req, res, nex
   }
 });
 
-router.post('/:id/apply', authenticate, requireRole('volunteer'), validateId, async (req, res, next) => {
+router.post('/:id/apply', authenticate, requireRole('volunteer'), requireProfileCompletion, validateId, async (req, res, next) => {
   try {
     const eventExists = await Event.exists({ _id: req.params.id });
     if (!eventExists) {
@@ -90,7 +114,7 @@ router.post('/:id/apply', authenticate, requireRole('volunteer'), validateId, as
   }
 });
 
-router.get('/:id/applications', authenticate, requireRole('organizer'), validateId, async (req, res, next) => {
+router.get('/:id/applications', authenticate, requireOnboarding, requireRole('organizer'), validateId, async (req, res, next) => {
   try {
     const event = await Event.findOne({ _id: req.params.id, organizerId: req.user._id });
     if (!event) {
@@ -122,7 +146,7 @@ router.get('/:id', validateId, async (req, res, next) => {
   }
 });
 
-router.post('/:id/checkin', authenticate, requireRole('organizer'), validateId, async (req, res, next) => {
+router.post('/:id/checkin', authenticate, requireOnboarding, requireRole('organizer'), validateId, async (req, res, next) => {
   const parsed = checkInSchema.safeParse(req.body);
   if (!parsed.success) return next(invalidRequest(parsed.error));
 
@@ -157,7 +181,7 @@ router.post('/:id/checkin', authenticate, requireRole('organizer'), validateId, 
   }
 });
 
-router.post('/', authenticate, requireRole('organizer'), async (req, res, next) => {
+router.post('/', authenticate, requireOnboarding, requireRole('organizer'), async (req, res, next) => {
   const parsed = createEventSchema.safeParse(req.body);
   if (!parsed.success) return next(invalidRequest(parsed.error));
 
@@ -173,7 +197,7 @@ router.post('/', authenticate, requireRole('organizer'), async (req, res, next) 
   }
 });
 
-router.patch('/:id', authenticate, requireRole('organizer'), validateId, async (req, res, next) => {
+router.patch('/:id', authenticate, requireOnboarding, requireRole('organizer'), validateId, async (req, res, next) => {
   const parsed = updateEventSchema.safeParse(req.body);
   if (!parsed.success) return next(invalidRequest(parsed.error));
 

@@ -31,10 +31,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   await Promise.all([ScoreEvent.deleteMany({}), Application.deleteMany({}), Event.deleteMany({}), User.deleteMany({})]);
   [organizer, otherOrganizer, volunteer, otherVolunteer] = await User.create([
-    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer' },
-    { name: 'Other Organizer', email: 'other@example.com', passwordHash: 'unused', role: 'organizer' },
-    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer' },
-    { name: 'Other Volunteer', email: 'other-volunteer@example.com', passwordHash: 'unused', role: 'volunteer' },
+    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer', mobile: '9876543210', city: 'Pune', termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Other Organizer', email: 'other@example.com', passwordHash: 'unused', role: 'organizer', mobile: '9876543211', city: 'Pune', termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer', mobile: '9876543212', city: 'Pune', gender: 'preferNotToSay', dateOfBirth: new Date('1990-01-01'), termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Other Volunteer', email: 'other-volunteer@example.com', passwordHash: 'unused', role: 'volunteer', mobile: '9876543213', city: 'Pune', gender: 'preferNotToSay', dateOfBirth: new Date('1990-01-01'), termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
   ]);
 });
 
@@ -66,6 +66,15 @@ async function createEvent(overrides = {}) {
 }
 
 describe('applications API', () => {
+  it('rejects event applications from volunteers whose profile is below 100%', async () => {
+    const event = await createEvent();
+    const incomplete = await User.create({ name: 'New member', email: 'incomplete@example.com', role: 'volunteer' });
+    const response = await request(app).post(`/api/events/${event._id}/apply`).set('Cookie', cookieFor(incomplete)).expect(403);
+    expect(response.body.error).toMatchObject({ code: 'PROFILE_INCOMPLETE', profileCompletion: 0 });
+    expect(response.body.error.missingFields).toContain('privacyAcceptedAt');
+    expect(await Application.countDocuments({ volunteerId: incomplete._id })).toBe(0);
+  });
+
   it('allows volunteers to apply once and returns applications to the event owner', async () => {
     const event = await createEvent();
     const response = await request(app)
@@ -252,7 +261,7 @@ describe('applications API', () => {
       .send({
         title: 'Neighborhood garden day',
         description: 'Plant a community garden.',
-        city: 'Pune',
+        city: 'Mumbai',
         venue: 'Garden Square',
         date: '2031-05-20T09:00:00.000Z',
         roleName: 'Gardener',

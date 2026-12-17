@@ -12,5 +12,5 @@ export default function Badge({ children, status, className = '' }) {
   const value = status || children
   const formatted = String(value).replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())
   const label = ['open', 'full'].includes(value) && children ? children : formatted
-  return <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyles[value] || 'bg-slate-100 text-slate-700'} ${className}`}>{label}</span>
+  return <span data-slot="badge" className={`inline-flex min-h-7 items-center rounded-full border border-transparent px-2.5 text-xs font-semibold ${statusStyles[value] || 'bg-slate-100 text-slate-700'} ${className}`}>{label}</span>
 }

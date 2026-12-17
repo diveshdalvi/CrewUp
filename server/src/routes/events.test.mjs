@@ -28,9 +28,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   await Promise.all([Event.deleteMany({}), User.deleteMany({})]);
   [organizer, otherOrganizer, volunteer] = await User.create([
-    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer' },
-    { name: 'Other Organizer', email: 'other@example.com', passwordHash: 'unused', role: 'organizer' },
-    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer' },
+    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer', mobile: '9876543210', city: 'Pune', termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Other Organizer', email: 'other@example.com', passwordHash: 'unused', role: 'organizer', mobile: '9876543211', city: 'Pune', termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer', mobile: '9876543212', city: 'Pune', gender: 'preferNotToSay', dateOfBirth: new Date('1990-01-01'), termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
   ]);
 });
 
@@ -48,7 +48,7 @@ function eventBody(overrides = {}) {
   return {
     title: 'Community Cleanup',
     description: 'Help clean the river walk.',
-    city: 'Pune',
+    city: 'Mumbai',
     venue: 'Riverside Park',
     date: '2030-06-01T10:00:00.000Z',
     roleName: 'Cleanup volunteer',
@@ -111,6 +111,55 @@ describe('events API', () => {
     expect(detail.body.event.title).toBe('Community Cleanup');
     await request(app).get('/api/events/not-an-id').expect(400);
     await request(app).get(`/api/events/${new mongoose.Types.ObjectId()}`).expect(404);
+  });
+
+  it('filters by paid or free and supported city values', async () => {
+    const paidMumbai = await Event.create({ ...eventBody({ title: 'Paid Mumbai', city: 'Mumbai', pay: 500 }), organizerId: organizer._id });
+    await Event.create({ ...eventBody({ title: 'Free Mumbai', city: 'Mumbai', pay: 0 }), organizerId: organizer._id });
+    await Event.create({ ...eventBody({ title: 'Paid Delhi', city: 'Delhi', pay: 800 }), organizerId: organizer._id });
+
+    const paid = await request(app).get('/api/events?type=paid&city=Mumbai').expect(200);
+    expect(paid.body.events.map((event) => event._id)).toEqual([paidMumbai.id]);
+    const free = await request(app).get('/api/events?type=free&city=Mumbai').expect(200);
+    expect(free.body.events).toHaveLength(1);
+    expect(free.body.events[0].pay).toBe(0);
+  });
+
+  it('uses inclusive India-time date boundaries', async () => {
+    const before = await Event.create({ ...eventBody({ title: 'Before IST day', date: '2026-05-31T18:29:59.999Z' }), organizerId: organizer._id });
+    const start = await Event.create({ ...eventBody({ title: 'At IST start', date: '2026-05-31T18:30:00.000Z' }), organizerId: organizer._id });
+    const end = await Event.create({ ...eventBody({ title: 'At IST end', date: '2026-06-01T18:29:59.999Z' }), organizerId: organizer._id });
+    await Event.create({ ...eventBody({ title: 'After IST day', date: '2026-06-01T18:30:00.000Z' }), organizerId: organizer._id });
+
+    const response = await request(app).get('/api/events?from=2026-06-01&to=2026-06-01').expect(200);
+    expect(response.body.events.map((event) => event._id)).toEqual([start.id, end.id]);
+    expect(response.body.events.map((event) => event._id)).not.toContain(before.id);
+  });
+
+  it('sorts by date or by descending pay', async () => {
+    const lowPaySoon = await Event.create({ ...eventBody({ title: 'Low pay soon', pay: 100, date: '2030-01-01' }), organizerId: organizer._id });
+    const highPayLater = await Event.create({ ...eventBody({ title: 'High pay later', pay: 900, date: '2031-01-01' }), organizerId: organizer._id });
+    const dateSorted = await request(app).get('/api/events?sort=date').expect(200);
+    expect(dateSorted.body.events.slice(0, 2).map((event) => event._id)).toEqual([lowPaySoon.id, highPayLater.id]);
+    const paySorted = await request(app).get('/api/events?sort=pay').expect(200);
+    expect(paySorted.body.events.slice(-2).map((event) => event._id)).toEqual([highPayLater.id, lowPaySoon.id]);
+  });
+
+  it('rejects unsupported filter values and reversed date ranges', async () => {
+    await request(app).get('/api/events?type=volunteer').expect(400);
+    await request(app).get('/api/events?city=Pune').expect(400);
+    await request(app).get('/api/events?sort=title').expect(400);
+    await request(app).get('/api/events?from=2026-02-30').expect(400);
+    await request(app).get('/api/events?from=2026-06-02&to=2026-06-01').expect(400);
+    await request(app).get('/api/events?unexpected=1').expect(400);
+  });
+
+  it('validates event creation city and has date, city-date, and pay-date indexes', async () => {
+    await request(app).post('/api/events').set('Cookie', cookieFor(organizer)).send(eventBody({ city: 'Pune' })).expect(400);
+    const indexes = Event.schema.indexes().map(([fields]) => Object.keys(fields).join(','));
+    expect(indexes).toContain('date');
+    expect(indexes).toContain('city,date');
+    expect(indexes).toContain('pay,date');
   });
 
   it('lists only the authenticated organizer’s events', async () => {

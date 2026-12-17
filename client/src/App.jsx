@@ -13,11 +13,18 @@ import OrganizerEventsPage from './pages/organizer/OrganizerEventsPage'
 import CreateEventPage from './pages/organizer/CreateEventPage'
 import ApplicantsPage from './pages/organizer/ApplicantsPage'
 import CheckInPage from './pages/organizer/CheckInPage'
+import LandingPage from './pages/LandingPage'
+import LegalPage from './pages/LegalPage'
+import OnboardingPage from './pages/OnboardingPage'
+import ProfilePage from './pages/ProfilePage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 
 export function ProtectedRoute({ roles, children }) {
   const { user, status } = useAuth()
   if (status === 'loading') return <Spinner label="Restoring your session" />
   if (!user) return <Navigate to="/login" replace />
+  if (!user.onboardingCompleted && !['/onboarding', '/profile'].includes(window.location.pathname)) return <Navigate to="/onboarding" replace />
   if (roles && !roles.includes(user.role)) return <Navigate to={roleHome(user.role)} replace />
   return children
 }
@@ -25,15 +32,21 @@ export function ProtectedRoute({ roles, children }) {
 function SignedInHome() {
   const { user, status } = useAuth()
   if (status === 'loading') return <Spinner label="Restoring your session" />
-  return <Navigate to={user ? roleHome(user.role) : '/login'} replace />
+  return user ? <Navigate to={user.onboardingCompleted ? roleHome(user.role) : '/onboarding'} replace /> : <LandingPage />
 }
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<SignedInHome />} />
+      <Route path="/terms" element={<LegalPage type="terms" />} />
+      <Route path="/privacy" element={<LegalPage type="privacy" />} />
+      <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute roles={['volunteer']}><VolunteerLayout /></ProtectedRoute>}>
         <Route path="/events" element={<EventsPage />} />
         <Route path="/events/:eventId" element={<EventDetailPage />} />

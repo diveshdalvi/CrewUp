@@ -7,6 +7,7 @@ import Input from '../../components/Input'
 import Textarea from '../../components/Textarea'
 
 const initialValues = { title: '', description: '', city: '', venue: '', date: '', roleName: '', headcount: '1', pay: '0', perks: '' }
+const cities = ['Mumbai', 'Delhi', 'Bengaluru', 'Chennai']
 
 export default function CreateEventPage() {
   const navigate = useNavigate()
@@ -64,7 +65,7 @@ export default function CreateEventPage() {
           <Input id="title" label="Event title" value={values.title} onChange={(event) => update('title', event.target.value)} error={errors.title} maxLength={120} />
           <Input id="roleName" label="Volunteer role" value={values.roleName} onChange={(event) => update('roleName', event.target.value)} error={errors.roleName} maxLength={120} />
           <div className="sm:col-span-2"><Textarea id="description" label="Description" rows={4} value={values.description} onChange={(event) => update('description', event.target.value)} error={errors.description} maxLength={5000} /></div>
-          <Input id="city" label="City" value={values.city} onChange={(event) => update('city', event.target.value)} error={errors.city} maxLength={100} />
+          <div className="grid gap-1.5"><label htmlFor="city" className="text-sm font-semibold text-slate-700">City</label><select id="city" value={values.city} onChange={(event) => update('city', event.target.value)} className={`min-h-11 w-full rounded-lg border bg-white px-3 text-base ${errors.city ? 'border-red-500' : 'border-slate-300'}`}><option value="">Choose a city</option>{cities.map((city) => <option key={city} value={city}>{city}</option>)}</select>{errors.city && <p className="text-sm text-red-700">{errors.city}</p>}</div>
           <Input id="venue" label="Venue" value={values.venue} onChange={(event) => update('venue', event.target.value)} error={errors.venue} maxLength={200} />
           <Input id="date" label="Date and time" type="datetime-local" value={values.date} onChange={(event) => update('date', event.target.value)} error={errors.date} />
           <Input id="headcount" label="Number of positions" type="number" min="1" step="1" value={values.headcount} onChange={(event) => update('headcount', event.target.value)} error={errors.headcount} />

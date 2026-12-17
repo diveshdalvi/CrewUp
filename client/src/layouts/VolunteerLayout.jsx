@@ -5,6 +5,7 @@ const links = [
   { to: '/events', label: 'Events', icon: '⌕' },
   { to: '/my-applications', label: 'My applications', icon: '✓' },
   { to: '/score', label: 'Score', icon: '✦' },
+  { to: '/profile', label: 'Profile', icon: '◉' },
 ]
 
 export default function VolunteerLayout() {
@@ -26,7 +27,7 @@ export default function VolunteerLayout() {
       </main>
 
       <nav aria-label="Volunteer navigation" className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-xl grid-cols-3">
+        <div className="mx-auto grid max-w-2xl grid-cols-4">
           {links.map((link) => (
             <NavLink
               key={link.to}

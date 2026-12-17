@@ -14,4 +14,8 @@ const eventSchema = new mongoose.Schema({
   perks: { type: [String], required: true, default: [] },
 }, { timestamps: true });
 
+eventSchema.index({ date: 1 });
+eventSchema.index({ city: 1, date: 1 });
+eventSchema.index({ pay: -1, date: 1 });
+
 module.exports = mongoose.models.Event || mongoose.model('Event', eventSchema);

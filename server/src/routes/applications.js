@@ -3,7 +3,7 @@ const { randomBytes } = require('node:crypto');
 const { z } = require('zod');
 const Application = require('../models/Application');
 const Event = require('../models/Event');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { authenticate, requireRole, requireOnboarding } = require('../middleware/auth');
 const recordScore = require('../services/score');
 
 const router = express.Router();
@@ -29,7 +29,7 @@ function validateId(req, res, next) {
   return next();
 }
 
-router.patch('/:id', authenticate, requireRole('organizer'), validateId, async (req, res, next) => {
+router.patch('/:id', authenticate, requireOnboarding, requireRole('organizer'), validateId, async (req, res, next) => {
   const parsed = decisionSchema.safeParse(req.body);
   if (!parsed.success) return next(invalidRequest(parsed.error));
 
@@ -100,7 +100,7 @@ router.patch('/:id', authenticate, requireRole('organizer'), validateId, async (
   }
 });
 
-router.post('/:id/no-show', authenticate, requireRole('organizer'), validateId, async (req, res, next) => {
+router.post('/:id/no-show', authenticate, requireOnboarding, requireRole('organizer'), validateId, async (req, res, next) => {
   try {
     const application = await Application.findById(req.params.id);
     if (!application) return next(httpError('Application not found', 404));

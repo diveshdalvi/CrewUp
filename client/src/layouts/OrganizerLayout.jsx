@@ -5,6 +5,7 @@ import useAuth from '../auth/useAuth'
 const links = [
   { to: '/organizer/events', label: 'My events', end: true },
   { to: '/organizer/events/new', label: 'Create an event' },
+  { to: '/profile', label: 'My profile' },
 ]
 
 function NavigationLinks({ onNavigate }) {

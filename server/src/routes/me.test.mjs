@@ -29,8 +29,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await Promise.all([ScoreEvent.deleteMany({}), Application.deleteMany({}), Event.deleteMany({}), User.deleteMany({})]);
   [organizer, volunteer] = await User.create([
-    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer' },
-    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer', trustScore: 83 },
+    { name: 'Organizer', email: 'organizer@example.com', passwordHash: 'unused', role: 'organizer', mobile: '9876543210', city: 'Pune', termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
+    { name: 'Volunteer', email: 'volunteer@example.com', passwordHash: 'unused', role: 'volunteer', trustScore: 83, mobile: '9876543211', city: 'Pune', gender: 'preferNotToSay', dateOfBirth: new Date('1990-01-01'), termsAcceptedAt: new Date(), privacyAcceptedAt: new Date(), onboardingCompletedAt: new Date() },
   ]);
 });
 
@@ -100,6 +100,37 @@ describe('volunteer self-service API', () => {
       delta: 3,
       reason: 'attended',
     });
+  });
+
+  it('returns a completed profile and completion summary', async () => {
+    const response = await request(app).get('/api/me/profile').set('Cookie', cookieFor(volunteer)).expect(200);
+    expect(response.body.profile).toMatchObject({ name: 'Volunteer', city: 'Pune', mobile: '9876543211' });
+    expect(response.body.profileCompletion).toBe(100);
+    expect(response.body.missingFields).toEqual([]);
+    expect(response.body.profile).not.toHaveProperty('trustScore');
+    expect(response.body.profile).not.toHaveProperty('email');
+  });
+
+  it('updates only allowlisted profile fields', async () => {
+    const response = await request(app).patch('/api/me/profile').set('Cookie', cookieFor(volunteer))
+      .send({ name: 'Volunteer Updated', bio: 'I enjoy helping locally.', skills: ['Gardening', 'First aid'] }).expect(200);
+    expect(response.body.profile).toMatchObject({ name: 'Volunteer Updated', bio: 'I enjoy helping locally.', skills: ['Gardening', 'First aid'] });
+    await request(app).patch('/api/me/profile').set('Cookie', cookieFor(volunteer)).send({ role: 'organizer' }).expect(400);
+    await request(app).patch('/api/me/profile').set('Cookie', cookieFor(volunteer)).send({ email: 'changed@example.com' }).expect(400);
+    await request(app).patch('/api/me/profile').set('Cookie', cookieFor(volunteer)).send({ trustScore: 100 }).expect(400);
+    const stored = await User.findById(volunteer._id);
+    expect(stored.role).toBe('volunteer');
+    expect(stored.email).toBe('volunteer@example.com');
+    expect(stored.trustScore).toBe(83);
+  });
+
+  it('reports missing fields and rejects underage profile updates', async () => {
+    const incomplete = await User.create({ name: 'New member', email: 'incomplete@example.com', role: 'volunteer' });
+    const cookie = cookieFor(incomplete);
+    const profile = await request(app).get('/api/me/profile').set('Cookie', cookie).expect(200);
+    expect(profile.body.profileCompletion).toBe(0);
+    expect(profile.body.missingFields).toEqual(expect.arrayContaining(['mobile', 'city', 'gender', 'dateOfBirth', 'termsAcceptedAt', 'privacyAcceptedAt']));
+    await request(app).patch('/api/me/profile').set('Cookie', cookie).send({ dateOfBirth: '2010-01-01' }).expect(400);
   });
 
   it('requires volunteer authentication', async () => {

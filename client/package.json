@@ -10,13 +10,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.22",
+    "@react-oauth/google": "^0.13.5",
     "@tailwindcss/vite": "^4.3.5",
+    "@yudiel/react-qr-scanner": "^2.6.0",
     "axios": "^1.22.0",
+    "lucide-react": "^1.94.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.18.8",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

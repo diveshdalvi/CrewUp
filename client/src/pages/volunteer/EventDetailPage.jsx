@@ -13,6 +13,7 @@ export default function EventDetailPage() {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [applying, setApplying] = useState(false)
+  const [profileIncomplete, setProfileIncomplete] = useState(false)
 
   const load = useCallback(async () => {
     setStatus('loading')
@@ -20,7 +21,12 @@ export default function EventDetailPage() {
     try {
       const [eventResponse, applicationsResponse] = await Promise.all([
         api.get(`/events/${eventId}`),
-        api.get('/me/applications'),
+        api.get('/me/applications').catch((requestError) => {
+          if (requestError?.response?.data?.error?.code === 'ONBOARDING_REQUIRED') {
+            return { data: { applications: [] } }
+          }
+          throw requestError
+        }),
       ])
       setEvent(eventResponse.data.event)
       setApplication(applicationsResponse.data.applications.find((item) => item.eventId?._id === eventId) || null)
@@ -36,11 +42,13 @@ export default function EventDetailPage() {
   async function apply() {
     setApplying(true)
     setError('')
+    setProfileIncomplete(false)
     try {
       const response = await api.post(`/events/${eventId}/apply`)
       setApplication(response.data.application)
     } catch (requestError) {
       setError(getApiError(requestError, 'We couldn’t submit your application.'))
+      setProfileIncomplete(requestError?.response?.data?.error?.code === 'PROFILE_INCOMPLETE')
     } finally {
       setApplying(false)
     }
@@ -68,7 +76,7 @@ export default function EventDetailPage() {
           {event.perks?.length > 0 && <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Perks</p><p className="mt-1 font-semibold text-slate-900">{event.perks.join(' · ')}</p></div>}
         </div>
 
-        {error && <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
+        {error && <div className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert"><p>{error}</p>{profileIncomplete && <Link className="mt-2 inline-flex min-h-11 items-center font-bold text-crewup underline" to="/profile">Complete your profile to apply</Link>}</div>}
         <div className="mt-6">
           {application
             ? <p className="rounded-lg bg-green-50 p-4 text-sm font-semibold text-green-900">You’ve applied. Check My applications for updates.</p>
