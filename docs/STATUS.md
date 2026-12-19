@@ -22,18 +22,28 @@ This describes the current repository code. “Implemented” means the code pat
 
 ### Client
 
+- Authentication state is shared through one context. Login, registration, and Google sign-in commit the returned user before route redirection; versioned session requests prevent a late `/auth/me` refresh from replacing a newer sign-in. Logout clears the shared state immediately. The public navbar shows account controls for signed-in users and a neutral placeholder while `/auth/me` is loading. Three client unit tests cover stale refresh, immediate logout, and registration/Google response updates.
 - React/Vite client routes exist for landing, public event discovery/detail, FAQ, informational/legal pages, login/register, forgot/reset password, and onboarding.
 - Volunteer routes exist at `/app/events`, `/app/my-events`, `/app/my-events/:applicationId/card`, `/app/score`, `/app/profile`, and `/app/settings`. The older `/my-applications` and `/score` paths redirect to the new volunteer paths.
 - Volunteer screens consume the profile, applications, and score APIs. They include loading, error/retry, empty, and populated states. The ID card QR is rendered on a white panel for scanning.
 - Organizer routes exist at `/org`, `/org/events`, `/org/events/new`, `/org/events/:eventId/edit`, `/org/events/:eventId/applicants`, `/org/check-in`, `/org/events/:eventId/check-in`, and `/org/settings`. Older `/organizer/events...` event-list/create/applicants/check-in route paths remain available.
 - The organizer overview derives event, pending-application, filled-spot, and checked-in-today counts from existing endpoints; it shows an error if a required endpoint fails. Navigation has overview, events, create event, check-in, and settings entries.
 - Organizer events are available at `/org/events` in responsive card/table layouts. Create and edit use a four-step form and existing event CRUD endpoints. Category is explicitly unavailable because the current event model/API has no category field.
-- Organizer applicant review is available at `/org/events/:eventId/applicants` with status/name filters, accept/reject actions, responsive mobile cards, a details panel, and trust score where returned by the API. Applicant email is not rendered. Age, city, skills, photo, bio, and score history remain unavailable in the API response and are labelled accordingly.
-- Organizer check-in is available at `/org/check-in` and `/org/events/:eventId/check-in`. It lists organizer events, shows counters derived from application statuses, supports QR/manual code check-in and no-show marking, attendee name search, and a five-item in-session result list. No-show/check-in actions use the existing API routes.
+- Organizer applicant review is available at `/org/events/:eventId/applicants` with status/name filters, accept/reject actions, responsive mobile cards, a HeroUI Drawer details panel, and trust score where returned by the API. Applicant email is not rendered. Age, city, skills, photo, bio, and score history remain unavailable in the API response and are labelled accordingly.
+- Organizer check-in is available at `/org/check-in` and `/org/events/:eventId/check-in`. It lists organizer events, shows counters derived from application statuses, supports QR/manual code check-in and no-show marking, attendee name search, and a five-item in-session result list. The scanner uses a controlled HeroUI Drawer with focus management and Escape/backdrop dismissal. No-show/check-in actions use the existing API routes.
 - Organizer settings are available at `/org/settings`. Appearance and sign-out work; organization profile controls are disabled because there is no organization settings API/model.
 - The mobile event-filter Drawer uses a styled `Drawer.Trigger` directly. The client source scan found this as the only HeroUI overlay `.Trigger` instance; it no longer nests a Button.
 - Theme preference supports Light, Dark, and System (default System) through a shared `useTheme` store. It validates and stores the preference in local storage, synchronizes the resolved mode across `<html class="dark">`, `<html data-theme="dark">`, and CSS `color-scheme`, and follows OS changes while System is selected. The pre-paint script uses the same key and validation. Tailwind v4 `dark:` utilities follow the `.dark` class. HeroUI v3 is the installed component system.
 - The client production build passed in the most recent run in this workspace session.
+- HeroUI v3 foundation is installed with Tailwind CSS v4, Inter Variable, Space Grotesk Variable, and Lucide. The repository has a `.codex/config.toml` entry for the HeroUI React MCP server; the server is not callable in this session, so official HeroUI docs were used to verify component APIs.
+- The public shell has a HeroUI mobile navigation drawer with labeled navigation, sign-in links, Escape/backdrop dismissal, and focus containment; desktop navigation remains inline.
+- Volunteer and organizer shells retain their mobile bottom tabs and desktop navigation patterns; the organizer shell now has a controlled mobile navigation drawer and a collapsible desktop sidebar. The shared status Chip now covers the documented cancelled state and labels no-shows plainly.
+- Shared layouts are lazy-loaded with their route groups to keep shell-only HeroUI overlays out of the initial JavaScript chunk.
+- The Phase 1 repository scan found no `components.json`, shadcn source files, or direct shadcn/Radix/CVA/tailwind-merge dependencies, so there was nothing from shadcn to remove. Phase 1 build passed without Vite chunk warnings; lint exits 0 with 9 pre-existing warnings elsewhere; `git diff --check` passes. Server tests: 55 passed, 2 existing password-reset mock failures. Responsive browser, keyboard, Lighthouse, and screenshot checks are **unverified** because no supported browser is installed.
+- Data-loading failures across public event lists/details, volunteer views, and organizer views use a shared accessible error panel with retry where retry is available. Form-submit errors remain inline with their forms.
+- Empty states now include an inline decorative illustration; organizer data pages use the shared page skeleton while loading. Reduced-motion preferences suppress long animation and transition effects globally, including HeroUI skeleton motion; existing pulse placeholders also have a motion-reduce fallback.
+- Applicant details and QR scanning use controlled HeroUI Drawers, which provide focus containment and keyboard dismissal. Shared HeroUI buttons route legacy `onClick` props through `onPress`; profile images now include intrinsic dimensions. The volunteer privacy copy matches what the applicant screen actually renders.
+- Phase 6 verification in this session: client production build passed; lint exited 0 with 9 existing hook-related warnings; source scan found one directly styled Drawer trigger and no nested interactive trigger; `git diff --check` passed. Server tests reported 55 passed and the same 2 password-reset mock failures. Browser/keyboard/theme persistence/OS mode/QR scanning, Lighthouse, and screenshots remain **unverified** because no browser executable is installed.
 
 ## Partly done, unavailable, or unverified
 
@@ -101,6 +111,7 @@ client/
   src/pages/organizer/CreateEventPage.jsx       Organizer event create/edit stepper
   src/pages/organizer/ApplicantsPage.jsx        Organizer applicant review UI
   src/pages/organizer/CheckInPage.jsx           Organizer QR/manual check-in UI
+  src/pages/volunteer/SettingsPage.jsx          Volunteer account, appearance, and privacy tabs
   src/pages/organizer/OrganizerSettingsPage.jsx Organizer appearance, sign-out, and unavailable organization settings
   src/components/Button.jsx                    HeroUI Button wrapper
   src/components/Input.jsx                     HeroUI Input wrapper with label/error markup
@@ -115,6 +126,7 @@ client/
   src/components/ProfileCompletionCard.jsx     API completion summary
   src/components/PageSkeleton.jsx              Reduced-motion-aware page skeleton
   src/components/EmptyState.jsx                Empty list presentation
+  src/components/ErrorState.jsx                 Shared accessible data error and retry panel
   src/components/Logo.jsx                      CrewUp wordmark
   src/components/ThemeToggle.jsx               Light/Dark/System control
   src/components/PageHeader.jsx                Shared page heading
@@ -266,7 +278,7 @@ cd server
 npm test
 ```
 
-The server uses Vitest and MongoMemoryServer in its tests. The Phase 5 verification run completed with **55 passed, 2 failed, 57 total**; both failures are the password-reset response-mock issue listed above. The event, application, onboarding, and score test files passed in that run.
+The server uses Vitest and MongoMemoryServer in its tests. The latest Task 1 run completed with **55 passed, 2 failed, 57 total**; both failures are the password-reset response-mock issue listed above. The event, application, onboarding, and score test files passed in that run.
 
 Client commands:
 
@@ -276,4 +288,4 @@ npm run build
 npm run lint
 ```
 
-There is no client `test` script. The Phase 5 production build passed without build warnings. `npm run lint` exited successfully but reports React Hook Form incompatibility warnings (including the new event form) and set-state-in-effect warnings; browser/viewport, keyboard, Lighthouse, and screenshot checks are **unverified** because the environment has no Chrome/Chromium executable. README screenshots were not generated.
+The client `npm test` command runs Node tests for race-safe authentication session updates; all 3 passed in Task 1. `npm run build` passed without warnings. `npm run lint` exits successfully with existing hook-related warnings. Browser checks for login/register/logout/session refresh at desktop and 360px, keyboard behavior, Lighthouse, and screenshots are **unverified** because the environment has no Chrome/Chromium executable. README screenshots were not generated.

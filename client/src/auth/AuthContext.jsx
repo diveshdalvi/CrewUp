@@ -1,55 +1,55 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import api from '../api/client'
 import AuthContext from './context'
+import { createSessionState } from './session-state'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [session] = useState(() => createSessionState((nextUser, nextStatus) => {
+    flushSync(() => {
+      setUser(nextUser)
+      setStatus(nextStatus)
+    })
+  }))
 
   const refreshUser = useCallback(async () => {
-    setStatus('loading')
+    const requestRevision = session.startRefresh()
     try {
       const response = await api.get('/auth/me')
-      setUser(response.data.user)
-      return response.data.user
+      return session.resolveRequest(requestRevision, response.data.user)
     } catch {
-      setUser(null)
-      return null
-    } finally {
-      setStatus('ready')
+      return session.rejectRequest(requestRevision)
     }
-  }, [])
+  }, [session])
 
   useEffect(() => {
     void Promise.resolve().then(refreshUser)
   }, [refreshUser])
 
   const login = useCallback(async (credentials) => {
+    const requestRevision = session.beginRequest()
     const response = await api.post('/auth/login', credentials)
-    setUser(response.data.user)
-    setStatus('ready')
-    return response.data.user
-  }, [])
+    return session.resolveRequest(requestRevision, response.data.user)
+  }, [session])
 
   const register = useCallback(async (details) => {
+    const requestRevision = session.beginRequest()
     const response = await api.post('/auth/register', details)
-    setUser(response.data.user)
-    setStatus('ready')
-    return response.data.user
-  }, [])
+    return session.resolveRequest(requestRevision, response.data.user)
+  }, [session])
 
   const googleSignIn = useCallback(async (idToken, role) => {
+    const requestRevision = session.beginRequest()
     const response = await api.post('/auth/google', { idToken, role })
-    setUser(response.data.user)
-    setStatus('ready')
-    return response.data.user
-  }, [])
+    return session.resolveRequest(requestRevision, response.data.user)
+  }, [session])
 
   const completeOnboarding = useCallback(async (details) => {
     const response = await api.post('/auth/onboarding', details)
-    setUser(response.data.user)
-    return response.data.user
-  }, [])
+    return session.update(response.data.user)
+  }, [session])
 
   const uploadProfilePhoto = useCallback(async (file) => {
     const data = new FormData()
@@ -59,13 +59,9 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    try {
-      await api.post('/auth/logout')
-    } finally {
-      setUser(null)
-      setStatus('ready')
-    }
-  }, [])
+    session.clear()
+    await api.post('/auth/logout')
+  }, [session])
 
   const value = useMemo(() => ({ user, status, login, register, googleSignIn, completeOnboarding, uploadProfilePhoto, logout, refreshUser }), [
     user, status, login, register, googleSignIn, completeOnboarding, uploadProfilePhoto, logout, refreshUser,
