@@ -16,7 +16,7 @@
     --crewup-highlight: oklch(0.769 0.188 70.08);
   }
 
-  :root.dark {
+  :root[data-theme="dark"] {
     color-scheme: dark;
     --accent: oklch(0.707 0.165 254.624);
     --accent-foreground: oklch(0.129 0.042 264.7);

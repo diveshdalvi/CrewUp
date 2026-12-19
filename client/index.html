@@ -8,11 +8,19 @@
     <title>CrewUp — Community starts here</title>
     <script>
       (() => {
+        const key = 'crewup-theme'
+        const choices = ['light', 'dark', 'system']
+        let preference = 'system'
         try {
-          const preference = localStorage.getItem('crewup-theme') || 'system'
-          const dark = preference === 'dark' || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          document.documentElement.classList.toggle('dark', dark)
-        } catch { /* Keep the default light theme when storage is unavailable. */ }
+          const saved = localStorage.getItem(key)
+          if (choices.includes(saved)) preference = saved
+        } catch { /* Use the default System preference when storage is unavailable. */ }
+        const dark = preference === 'dark' || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        const resolved = dark ? 'dark' : 'light'
+        const root = document.documentElement
+        root.classList.toggle('dark', dark)
+        root.dataset.theme = resolved
+        root.style.colorScheme = resolved
       })()
     </script>
   </head>
