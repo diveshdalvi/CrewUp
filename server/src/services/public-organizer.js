@@ -1,11 +1,11 @@
 function publicOrganizer(user) {
-  if (!user || typeof user !== 'object' || !user.name) return null;
+  if (!user || typeof user !== "object" || !user.name) return null;
   const id = user._id || user.id;
   if (!id) return null;
   return {
     id: String(id),
     displayName: user.name,
-    photo: user.profilePhotoUrl || '',
+    photo: user.profilePhotoUrl || "",
   };
 }
 

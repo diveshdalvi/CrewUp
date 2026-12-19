@@ -1,6 +1,6 @@
-const app = require('./app');
-const connectDB = require('./config/db');
-const env = require('./config/env');
+const app = require("./app");
+const connectDB = require("./config/db");
+const env = require("./config/env");
 
 async function startServer() {
   await connectDB();
@@ -11,6 +11,6 @@ async function startServer() {
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start CrewUp server:', error);
+  console.error("Failed to start CrewUp server:", error);
   process.exitCode = 1;
 });

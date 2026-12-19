@@ -1,5 +1,5 @@
-const ScoreEvent = require('../models/ScoreEvent');
-const User = require('../models/User');
+const ScoreEvent = require("../models/ScoreEvent");
+const User = require("../models/User");
 
 async function recordScore(application, delta, reason) {
   await ScoreEvent.create({
@@ -11,15 +11,20 @@ async function recordScore(application, delta, reason) {
 
   await User.updateOne(
     { _id: application.volunteerId },
-    [{
-      $set: {
-        trustScore: {
-          $min: [100, {
-            $max: [0, { $add: [{ $ifNull: ['$trustScore', 70] }, delta] }],
-          }],
+    [
+      {
+        $set: {
+          trustScore: {
+            $min: [
+              100,
+              {
+                $max: [0, { $add: [{ $ifNull: ["$trustScore", 70] }, delta] }],
+              },
+            ],
+          },
         },
       },
-    }],
+    ],
     { updatePipeline: true },
   );
 }
