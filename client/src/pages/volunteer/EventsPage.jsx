@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import api, { getApiError } from '../../api/client'
 import Button from '../../components/Button'
 import EmptyState from '../../components/EmptyState'
+import ErrorState from '../../components/ErrorState'
 import EventCard from '../../components/EventCard'
 import EventCardSkeleton from '../../components/EventCardSkeleton'
 import PageHeader from '../../components/PageHeader'
@@ -78,7 +79,7 @@ export default function EventsPage() {
     </div>
     <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm text-slate-600 dark:text-slate-300" aria-live="polite">{status === 'ready' ? `${visibleEvents.length} ${visibleEvents.length === 1 ? 'event' : 'events'}` : 'Loading events…'}</p>{searchParams.get('q') && <Link to="/events" className="min-h-11 content-center text-sm font-semibold text-crewup underline">Clear search</Link>}</div>
     {status === 'loading' && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <EventCardSkeleton key={i} />)}</div>}
-    {status === 'error' && <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"><p role="alert">{error}</p><Button variant="secondary" onClick={load} className="mt-3">Try again</Button></div>}
+    {status === 'error' && <ErrorState title="Couldn’t load events" message={error} onRetry={load} />}
     {status === 'ready' && visibleEvents.length === 0 && <EmptyState title={hasFilters ? 'No events match these filters' : 'No events yet'} description={hasFilters ? 'Try another search or clear the filters to see all listings.' : 'New opportunities will appear here when organizers post them.'} action={hasFilters && <Button onClick={clearFilters}>Clear filters</Button>} />}
     {status === 'ready' && visibleEvents.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleEvents.map((event) => <EventCard key={event._id} event={event} />)}</div>}
   </div>

@@ -1,3 +1,6 @@
 node_modules
 .env
 dist
+server/cloudinary-test.js
+README-draft.md
+docs/STATUS.md

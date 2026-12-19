@@ -81,9 +81,18 @@ describe('volunteer self-service API', () => {
       _id: application.id,
       status: 'attended',
       checkInCode: '0123ABCD',
-      eventId: { _id: event.id, title: 'Park planting day', city: 'Pune' },
+      eventId: {
+        _id: event.id,
+        title: 'Park planting day',
+        city: 'Pune',
+        organizer: { id: organizer.id, displayName: 'Organizer', photo: '' },
+      },
     });
-    expect(response.body.applications[0].eventId).not.toHaveProperty('organizerId');
+    expect(response.body.applications[0].eventId.organizerId).toBe(organizer.id);
+    const publicOrganizer = response.body.applications[0].eventId.organizer;
+    for (const field of ['email', 'mobile', 'role', 'passwordHash', 'googleSub', 'trustScore']) {
+      expect(publicOrganizer).not.toHaveProperty(field);
+    }
   });
 
   it('returns trust score and score history with event context', async () => {

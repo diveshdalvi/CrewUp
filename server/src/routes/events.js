@@ -4,6 +4,7 @@ const Event = require('../models/Event');
 const Application = require('../models/Application');
 const { authenticate, requireRole, requireOnboarding, requireProfileCompletion } = require('../middleware/auth');
 const recordScore = require('../services/score');
+const { withPublicOrganizer } = require('../services/public-organizer');
 
 const router = express.Router();
 const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
@@ -75,8 +76,8 @@ router.get('/', async (req, res, next) => {
   }
   const sortBy = sort === 'pay' ? { pay: -1, date: 1, _id: 1 } : { date: 1, _id: 1 };
   try {
-    const events = await Event.find(filter).sort(sortBy).lean();
-    return res.json({ events });
+    const events = await Event.find(filter).populate('organizerId', 'name profilePhotoUrl').sort(sortBy).lean();
+    return res.json({ events: events.map(withPublicOrganizer) });
   } catch (error) {
     return next(error);
   }
@@ -134,13 +135,13 @@ router.get('/:id/applications', authenticate, requireOnboarding, requireRole('or
 
 router.get('/:id', validateId, async (req, res, next) => {
   try {
-    const event = await Event.findById(req.params.id).lean();
+    const event = await Event.findById(req.params.id).populate('organizerId', 'name profilePhotoUrl').lean();
     if (!event) {
       const error = new Error('Event not found');
       error.status = 404;
       return next(error);
     }
-    return res.json({ event });
+    return res.json({ event: withPublicOrganizer(event) });
   } catch (error) {
     return next(error);
   }

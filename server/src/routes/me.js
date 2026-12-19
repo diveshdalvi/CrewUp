@@ -4,6 +4,7 @@ const ScoreEvent = require('../models/ScoreEvent');
 const { authenticate, requireRole, requireOnboarding } = require('../middleware/auth');
 const { z } = require('zod');
 const { getProfileCompletion, isAdult } = require('../services/profile-completion');
+const { withPublicOrganizer } = require('../services/public-organizer');
 
 const router = express.Router();
 
@@ -71,9 +72,18 @@ router.use(authenticate, requireOnboarding, requireRole('volunteer'));
 router.get('/applications', async (req, res, next) => {
   try {
     const applications = await Application.find({ volunteerId: req.user._id })
-      .populate('eventId', 'title date city venue roleName pay perks')
+      .populate({
+        path: 'eventId',
+        select: 'title date city venue roleName pay perks organizerId',
+        populate: { path: 'organizerId', select: 'name profilePhotoUrl' },
+      })
       .sort({ createdAt: -1 });
-    return res.json({ applications });
+    const publicApplications = applications.map((application) => {
+      const result = application.toObject();
+      if (result.eventId) result.eventId = withPublicOrganizer(result.eventId);
+      return result;
+    });
+    return res.json({ applications: publicApplications });
   } catch (error) {
     return next(error);
   }

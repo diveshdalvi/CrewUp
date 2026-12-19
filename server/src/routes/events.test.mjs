@@ -103,14 +103,30 @@ describe('events API', () => {
   it('lists events by date and returns a single event by id', async () => {
     const later = await Event.create({ ...eventBody({ date: '2031-06-01' }), organizerId: organizer._id });
     const earlier = await Event.create({ ...eventBody({ date: '2030-06-01' }), organizerId: organizer._id });
+    await User.findByIdAndUpdate(organizer._id, { profilePhotoUrl: 'https://images.example/organizer.png' });
 
     const list = await request(app).get('/api/events').expect(200);
     expect(list.body.events.map((event) => event._id)).toEqual([earlier.id, later.id]);
+    expect(list.body.events[0].organizer).toEqual({
+      id: organizer.id,
+      displayName: 'Organizer',
+      photo: 'https://images.example/organizer.png',
+    });
+    for (const field of ['email', 'mobile', 'role', 'passwordHash', 'googleSub', 'trustScore']) {
+      expect(list.body.events[0].organizer).not.toHaveProperty(field);
+    }
 
     const detail = await request(app).get(`/api/events/${earlier.id}`).expect(200);
     expect(detail.body.event.title).toBe('Community Cleanup');
+    expect(detail.body.event.organizer).toEqual(list.body.events[0].organizer);
     await request(app).get('/api/events/not-an-id').expect(400);
     await request(app).get(`/api/events/${new mongoose.Types.ObjectId()}`).expect(404);
+  });
+
+  it('returns a safe null organizer when an old event references a missing user', async () => {
+    const event = await Event.create({ ...eventBody(), organizerId: new mongoose.Types.ObjectId() });
+    const response = await request(app).get(`/api/events/${event.id}`).expect(200);
+    expect(response.body.event.organizer).toBeNull();
   });
 
   it('filters by paid or free and supported city values', async () => {

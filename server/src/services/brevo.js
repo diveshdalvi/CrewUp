@@ -20,6 +20,7 @@ async function sendPasswordResetEmail({ email, token }) {
       htmlContent: `<p>Use the link below to reset your CrewUp password. It expires in 15 minutes.</p><p><a href="${resetUrl}">Reset your password</a></p>`,
     }),
   });
+  console.log('Brevo password reset email response:', await response.text());
   if (!response.ok) {
     throw new Error(`Brevo password reset email failed with status ${response.status}`);
   }
