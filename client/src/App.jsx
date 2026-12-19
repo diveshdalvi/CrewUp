@@ -1,24 +1,32 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import useAuth from './auth/useAuth'
 import Spinner from './components/Spinner'
-import AuthPage from './pages/AuthPage'
 import { roleHome } from './auth/paths'
 import VolunteerLayout from './layouts/VolunteerLayout'
-import EventsPage from './pages/volunteer/EventsPage'
-import EventDetailPage from './pages/volunteer/EventDetailPage'
-import MyApplicationsPage from './pages/volunteer/MyApplicationsPage'
-import ScorePage from './pages/volunteer/ScorePage'
 import OrganizerLayout from './layouts/OrganizerLayout'
-import OrganizerEventsPage from './pages/organizer/OrganizerEventsPage'
-import CreateEventPage from './pages/organizer/CreateEventPage'
-import ApplicantsPage from './pages/organizer/ApplicantsPage'
-import CheckInPage from './pages/organizer/CheckInPage'
-import LandingPage from './pages/LandingPage'
-import LegalPage from './pages/LegalPage'
-import OnboardingPage from './pages/OnboardingPage'
-import ProfilePage from './pages/ProfilePage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import ResetPasswordPage from './pages/ResetPasswordPage'
+import PublicLayout from './layouts/PublicLayout'
+
+const AuthPage = lazy(() => import('./pages/AuthPage'))
+const EventsPage = lazy(() => import('./pages/volunteer/EventsPage'))
+const EventDetailPage = lazy(() => import('./pages/volunteer/EventDetailPage'))
+const MyApplicationsPage = lazy(() => import('./pages/volunteer/MyApplicationsPage'))
+const ScorePage = lazy(() => import('./pages/volunteer/ScorePage'))
+const OrganizerEventsPage = lazy(() => import('./pages/organizer/OrganizerEventsPage'))
+const CreateEventPage = lazy(() => import('./pages/organizer/CreateEventPage'))
+const ApplicantsPage = lazy(() => import('./pages/organizer/ApplicantsPage'))
+const CheckInPage = lazy(() => import('./pages/organizer/CheckInPage'))
+const LandingPage = lazy(() => import('./pages/LandingPage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
+const FaqPage = lazy(() => import('./pages/FaqPage'))
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'))
+const ForOrganizersPage = lazy(() => import('./pages/ForOrganizersPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const ErrorPage = lazy(() => import('./pages/ErrorPage'))
 
 export function ProtectedRoute({ roles, children }) {
   const { user, status } = useAuth()
@@ -36,11 +44,20 @@ function SignedInHome() {
 }
 
 export default function App() {
-  return (
+  return <Suspense fallback={<Spinner label="Loading page" />}>
     <Routes>
-      <Route path="/" element={<SignedInHome />} />
-      <Route path="/terms" element={<LegalPage type="terms" />} />
-      <Route path="/privacy" element={<LegalPage type="privacy" />} />
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<SignedInHome />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:eventId" element={<EventDetailPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/for-organizers" element={<ForOrganizersPage />} />
+        <Route path="/error" element={<ErrorPage />} />
+        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
       <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/login" element={<AuthPage mode="login" />} />
@@ -48,8 +65,6 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute roles={['volunteer']}><VolunteerLayout /></ProtectedRoute>}>
-        <Route path="/events" element={<EventsPage />} />
-        <Route path="/events/:eventId" element={<EventDetailPage />} />
         <Route path="/my-applications" element={<MyApplicationsPage />} />
         <Route path="/score" element={<ScorePage />} />
       </Route>
@@ -59,7 +74,6 @@ export default function App() {
         <Route path="/organizer/events/:eventId/applicants" element={<ApplicantsPage />} />
         <Route path="/organizer/events/:eventId/check-in" element={<CheckInPage />} />
       </Route>
-      <Route path="*" element={<SignedInHome />} />
     </Routes>
-  )
+  </Suspense>
 }

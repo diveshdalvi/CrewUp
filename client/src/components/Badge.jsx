@@ -12,5 +12,7 @@ export default function Badge({ children, status, className = '' }) {
   const value = status || children
   const formatted = String(value).replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())
   const label = ['open', 'full'].includes(value) && children ? children : formatted
-  return <span data-slot="badge" className={`inline-flex min-h-7 items-center rounded-full border border-transparent px-2.5 text-xs font-semibold ${statusStyles[value] || 'bg-slate-100 text-slate-700'} ${className}`}>{label}</span>
+  const color = ['accepted', 'attended', 'open'].includes(value) ? 'success' : ['rejected', 'noShow', 'full'].includes(value) ? 'danger' : 'warning'
+  return <Chip color={color} variant="soft" className={`inline-flex min-h-7 items-center rounded-full border border-transparent px-2.5 text-xs font-semibold ${statusStyles[value] || 'bg-slate-100 text-slate-700'} ${className}`}><Chip.Label>{label}</Chip.Label></Chip>
 }
+import { Chip } from '@heroui/react'

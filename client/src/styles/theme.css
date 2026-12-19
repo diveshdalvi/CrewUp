@@ -1,0 +1,42 @@
+@layer base {
+  :root {
+    color-scheme: light;
+    --accent: oklch(0.371 0.178 275.8);
+    --accent-foreground: oklch(1 0 0);
+    --background: oklch(0.984 0.003 247.9);
+    --foreground: oklch(0.129 0.042 264.7);
+    --surface: oklch(1 0 0);
+    --surface-secondary: oklch(0.968 0.007 247.9);
+    --surface-tertiary: oklch(0.929 0.013 255.5);
+    --border: oklch(0.869 0.022 252.9);
+    --muted: oklch(0.554 0.046 257.4);
+    --success: oklch(0.448 0.119 151.3);
+    --warning: oklch(0.555 0.163 48.998);
+    --danger: oklch(0.444 0.177 26.899);
+    --crewup-highlight: oklch(0.769 0.188 70.08);
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    --accent: oklch(0.707 0.165 254.624);
+    --accent-foreground: oklch(0.129 0.042 264.7);
+    --background: oklch(0.129 0.042 264.7);
+    --foreground: oklch(0.984 0.003 247.9);
+    --surface: oklch(0.208 0.042 265.755);
+    --surface-secondary: oklch(0.279 0.041 260.031);
+    --surface-tertiary: oklch(0.373 0.034 259.733);
+    --border: oklch(0.373 0.034 259.733);
+    --muted: oklch(0.707 0.022 261.325);
+    --success: oklch(0.792 0.209 151.711);
+    --warning: oklch(0.852 0.199 91.936);
+    --danger: oklch(0.704 0.191 22.216);
+    --crewup-highlight: oklch(0.852 0.199 91.936);
+  }
+}
+
+@layer components {
+  .button { min-height: 2.75rem; border-radius: .5rem; }
+  .card { border-radius: .75rem; border-color: var(--border); background: var(--surface); color: var(--foreground); }
+  .input, .textarea { min-height: 2.75rem; border-radius: .5rem; border-color: var(--border); background: var(--surface); color: var(--foreground); }
+  .chip { border-radius: 9999px; }
+}

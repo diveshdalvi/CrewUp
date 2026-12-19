@@ -1,89 +1,85 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Drawer } from '@heroui/react'
+import { SlidersHorizontal } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api, { getApiError } from '../../api/client'
-import Badge from '../../components/Badge'
-import Card from '../../components/Card'
+import Button from '../../components/Button'
 import EmptyState from '../../components/EmptyState'
-import Spinner from '../../components/Spinner'
+import EventCard from '../../components/EventCard'
+import EventCardSkeleton from '../../components/EventCardSkeleton'
+import PageHeader from '../../components/PageHeader'
+import PageSeo from '../../components/PageSeo'
 
-const cities = ['Mumbai', 'Delhi', 'Bengaluru', 'Chennai']
+const cities = ['', 'Mumbai', 'Delhi', 'Bengaluru', 'Chennai']
+const serverFields = ['type', 'city', 'from', 'to', 'sort']
 
-function EventCard({ event }) {
-  const date = new Date(event.date)
-  const open = event.filledCount < event.headcount
-  return (
-    <Card className="flex h-full flex-col p-5 transition hover:border-indigo-200 hover:shadow-md">
-      <div className="flex items-start justify-between gap-3">
-        <Badge status={open ? 'open' : 'full'}>{open ? 'Spots open' : 'Full'}</Badge>
-        <span className="shrink-0 text-sm font-semibold text-slate-500">{date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' })}</span>
-      </div>
-      <h2 className="mt-4 text-xl font-bold text-slate-950">{event.title}</h2>
-      <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{event.description}</p>
-      <div className="mt-auto pt-5 text-sm text-slate-600">
-        <p className="font-semibold text-slate-800">{event.roleName}</p>
-        <p className="mt-1">{event.city} · {event.venue}</p>
-        <Link to={`/events/${event._id}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-crewup px-4 text-sm font-semibold text-white hover:bg-indigo-800">View event</Link>
-      </div>
-    </Card>
-  )
+function FilterFields({ draft, update }) {
+  const fieldClass = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal dark:border-slate-700 dark:bg-slate-950'
+  return <>
+    <label className="grid gap-1.5 text-sm font-semibold">Search<input type="search" value={draft.q || ''} onChange={(e) => update('q', e.target.value)} placeholder="Role, event, or city" className={fieldClass} /></label>
+    <label className="grid gap-1.5 text-sm font-semibold">Type<select value={draft.type || ''} onChange={(e) => update('type', e.target.value)} className={fieldClass}><option value="">All</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
+    <label className="grid gap-1.5 text-sm font-semibold">City<select value={draft.city || ''} onChange={(e) => update('city', e.target.value)} className={fieldClass}>{cities.map((city) => <option key={city} value={city}>{city || 'All cities'}</option>)}</select></label>
+    <label className="grid gap-1.5 text-sm font-semibold">Date from<input type="date" value={draft.from || ''} onChange={(e) => update('from', e.target.value)} className={fieldClass} /></label>
+    <label className="grid gap-1.5 text-sm font-semibold">Date to<input type="date" value={draft.to || ''} onChange={(e) => update('to', e.target.value)} className={fieldClass} /></label>
+    <label className="grid gap-1.5 text-sm font-semibold">Sort by<select value={draft.sort || 'date'} onChange={(e) => update('sort', e.target.value)} className={fieldClass}><option value="date">Soonest</option><option value="pay">Highest pay</option></select></label>
+  </>
 }
 
 export default function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.toString()
+  const [localDraft, setLocalDraft] = useState(null)
+  const draft = localDraft?.query === query ? localDraft.value : Object.fromEntries(new URLSearchParams(query).entries())
   const [events, setEvents] = useState([])
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
+  const apiQuery = useMemo(() => {
+    const params = new URLSearchParams()
+    const currentParams = new URLSearchParams(query)
+    serverFields.forEach((key) => { if (currentParams.get(key)) params.set(key, currentParams.get(key)) })
+    return params.toString()
+  }, [query])
 
   const load = useCallback(async () => {
     setStatus('loading')
     setError('')
     try {
-      const response = await api.get(query ? `/events?${query}` : '/events')
+      const response = await api.get(apiQuery ? `/events?${apiQuery}` : '/events')
       setEvents(response.data.events)
       setStatus('ready')
     } catch (requestError) {
       setError(getApiError(requestError, 'We couldn’t load events.'))
       setStatus('error')
     }
-  }, [query])
+  }, [apiQuery])
 
   useEffect(() => { void Promise.resolve().then(load) }, [load])
-
-  function updateFilter(field, value) {
-    const next = new URLSearchParams(searchParams)
-    if (value) next.set(field, value)
-    else next.delete(field)
+  function update(field, value) { setLocalDraft({ query, value: { ...draft, [field]: value } }) }
+  function applyFilters(event) {
+    event.preventDefault()
+    const next = new URLSearchParams()
+    Object.entries(draft).forEach(([key, value]) => { if (value) next.set(key, value) })
+    setLocalDraft(null)
     setSearchParams(next)
   }
+  function clearFilters() { setLocalDraft(null); setSearchParams({}) }
 
-  function clearFilters() {
-    setSearchParams({})
-  }
-
+  const visibleEvents = useMemo(() => {
+    const q = (new URLSearchParams(query).get('q') || '').trim().toLocaleLowerCase()
+    if (!q) return events
+    return events.filter((event) => [event.title, event.description, event.roleName, event.city, event.venue].some((value) => String(value || '').toLocaleLowerCase().includes(q)))
+  }, [events, query])
   const hasFilters = Boolean(query)
 
-  return (
-    <div>
-      <div className="mb-6">
-        <p className="text-sm font-bold uppercase tracking-[0.12em] text-crewup">Find your next good thing</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Volunteer events</h1>
-        <p className="mt-2 text-slate-600">Show up for your community. Leave it a little better.</p>
-      </div>
-      <section aria-label="Filter events" className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="grid gap-1.5"><label htmlFor="event-type" className="text-sm font-semibold text-slate-700">Event type</label><select id="event-type" value={searchParams.get('type') || ''} onChange={(event) => updateFilter('type', event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base"><option value="">All events</option><option value="paid">Paid</option><option value="free">Free</option></select></div>
-          <div className="grid gap-1.5"><label htmlFor="event-city" className="text-sm font-semibold text-slate-700">City</label><select id="event-city" value={searchParams.get('city') || ''} onChange={(event) => updateFilter('city', event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base"><option value="">All cities</option>{cities.map((city) => <option key={city} value={city}>{city}</option>)}</select></div>
-          <div className="grid gap-1.5"><label htmlFor="event-from" className="text-sm font-semibold text-slate-700">From</label><input id="event-from" type="date" value={searchParams.get('from') || ''} onChange={(event) => updateFilter('from', event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base" /></div>
-          <div className="grid gap-1.5"><label htmlFor="event-to" className="text-sm font-semibold text-slate-700">To</label><input id="event-to" type="date" value={searchParams.get('to') || ''} onChange={(event) => updateFilter('to', event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base" /></div>
-          <div className="grid gap-1.5"><label htmlFor="event-sort" className="text-sm font-semibold text-slate-700">Sort by</label><select id="event-sort" value={searchParams.get('sort') || 'date'} onChange={(event) => updateFilter('sort', event.target.value === 'date' ? '' : event.target.value)} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base"><option value="date">Soonest</option><option value="pay">Highest pay</option></select></div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">Date filters use India Standard Time and include both selected dates.</p>{hasFilters && <button type="button" onClick={clearFilters} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-crewup underline underline-offset-4">Clear filters</button>}</div>
-      </section>
-      {status === 'loading' && <Spinner label="Finding events" />}
-      {status === 'error' && <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-red-900"><p role="alert">{error}</p><button onClick={load} className="mt-3 min-h-11 font-bold underline underline-offset-4">Try again</button></div>}
-      {status === 'ready' && events.length === 0 && <EmptyState title={hasFilters ? 'No events match these filters' : 'No events yet'} description={hasFilters ? 'Try changing your filters or clear them to see all events.' : 'New opportunities are on the way. Check back soon.'} action={hasFilters && <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center rounded-lg bg-crewup px-4 text-sm font-semibold text-white">Clear filters</button>} />}
-      {status === 'ready' && events.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{events.map((event) => <EventCard key={event._id} event={event} />)}</div>}
+  return <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><PageSeo title="Find events" description="Browse volunteer roles and filter CrewUp events by city, date, and pay." /><PageHeader eyebrow="Find your next good thing" title="Volunteer events" description="Review the role, date, location, and pay or perks before you apply." />
+    <div className="mb-6">
+      <form onSubmit={applyFilters} aria-label="Filter events" className="hidden gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:grid md:grid-cols-3 lg:grid-cols-4"><FilterFields draft={draft} update={update} /><div className="flex items-end gap-2"><Button type="submit" className="flex-1">Apply filters</Button>{hasFilters && <Button type="button" variant="secondary" onClick={clearFilters}>Clear</Button>}</div></form>
+      <div className="md:hidden"><Drawer><Drawer.Trigger><Button variant="secondary" className="w-full"><SlidersHorizontal size={17} aria-hidden="true" /> Search and filters</Button></Drawer.Trigger><Drawer.Backdrop><Drawer.Content placement="bottom" className="max-h-[90vh]"><Drawer.Dialog aria-label="Search and filter events"><Drawer.Handle /><Drawer.Header><Drawer.Heading>Search and filters</Drawer.Heading></Drawer.Header><Drawer.Body><form id="mobile-event-filters" onSubmit={applyFilters} className="grid gap-4"><FilterFields draft={draft} update={update} /></form></Drawer.Body><Drawer.Footer className="flex-row justify-end gap-2"><Button slot="close" variant="secondary">Close</Button>{hasFilters && <Button slot="close" variant="secondary" onClick={clearFilters}>Clear filters</Button>}<Button slot="close" type="submit" form="mobile-event-filters">Apply</Button></Drawer.Footer></Drawer.Dialog></Drawer.Content></Drawer.Backdrop></Drawer></div>
     </div>
-  )
+    <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm text-slate-600 dark:text-slate-300" aria-live="polite">{status === 'ready' ? `${visibleEvents.length} ${visibleEvents.length === 1 ? 'event' : 'events'}` : 'Loading events…'}</p>{searchParams.get('q') && <Link to="/events" className="min-h-11 content-center text-sm font-semibold text-crewup underline">Clear search</Link>}</div>
+    {status === 'loading' && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <EventCardSkeleton key={i} />)}</div>}
+    {status === 'error' && <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"><p role="alert">{error}</p><Button variant="secondary" onClick={load} className="mt-3">Try again</Button></div>}
+    {status === 'ready' && visibleEvents.length === 0 && <EmptyState title={hasFilters ? 'No events match these filters' : 'No events yet'} description={hasFilters ? 'Try another search or clear the filters to see all listings.' : 'New opportunities will appear here when organizers post them.'} action={hasFilters && <Button onClick={clearFilters}>Clear filters</Button>} />}
+    {status === 'ready' && visibleEvents.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleEvents.map((event) => <EventCard key={event._id} event={event} />)}</div>}
+  </div>
 }

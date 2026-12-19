@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import useAuth from '../auth/useAuth'
+import Logo from '../components/Logo'
+import ThemeToggle from '../components/ThemeToggle'
 
 const links = [
   { to: '/events', label: 'Events', icon: '⌕' },
@@ -12,17 +14,19 @@ export default function VolunteerLayout() {
   const { user, logout } = useAuth()
   return (
     <div className="min-h-screen bg-slate-50 pb-20 md:pb-24">
+      <a href="#volunteer-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">Skip to content</a>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <NavLink to="/events" className="text-lg font-black tracking-tight text-crewup">CrewUp<span className="text-sunrise">.</span></NavLink>
+          <Logo to="/events" />
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <span className="hidden text-sm text-slate-600 sm:inline">Hi, {user.name.split(' ')[0]}</span>
             <button onClick={logout} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-950">Sign out</button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-6xl px-4 pb-8 pt-7 sm:px-6">
+      <main id="volunteer-content" className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-6xl px-4 pb-8 pt-7 sm:px-6">
         <Outlet />
       </main>
 
